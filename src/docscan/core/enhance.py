@@ -54,14 +54,23 @@ def contrast_stretch(
 ) -> Image:
     """百分位对比度拉伸：把 [p_low, p_high] 线性映射到 [0, 1]。
 
+    彩色图仅根据 Y 的分位数拉伸亮度，不在 BGR 三通道上混算分位数。
     常数图（lo == hi）不除零，直接返回原值域内的常数。
     """
+    if not np.isfinite([low_pct, high_pct]).all() or not 0 <= low_pct < high_pct <= 100:
+        raise ValueError("拉伸分位数必须满足 0 <= low_pct < high_pct <= 100 且为有限数")
+
+    def _stretch(plane: np.ndarray) -> np.ndarray:
+        lo = float(np.percentile(plane, low_pct))
+        hi = float(np.percentile(plane, high_pct))
+        if hi - lo < 1e-8:
+            return plane
+        return np.clip((plane - lo) / (hi - lo), 0.0, 1.0)
+
     arr = to_float(img)
-    lo = float(np.percentile(arr, low_pct))
-    hi = float(np.percentile(arr, high_pct))
-    if hi - lo < 1e-8:
-        return arr.astype(np.float32)
-    return np.clip((arr - lo) / (hi - lo), 0.0, 1.0).astype(np.float32)
+    if arr.ndim == 3:
+        return apply_on_luma(arr, lambda y: _stretch(y / 255.0) * 255.0)
+    return _stretch(arr).astype(np.float32)
 
 
 def hist_equalize(img: Image) -> Image:

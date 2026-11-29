@@ -56,6 +56,28 @@ class TestGamma:
 
 
 class TestContrastStretch:
+    def test_color_stretch_uses_luma_percentiles(self):
+        ramp = np.linspace(0.45, 0.55, 101, dtype=np.float32)[None, :, None]
+        img = ramp + np.array([-0.04, 0.0, 0.04], dtype=np.float32)
+        out = enhance.contrast_stretch(img, low_pct=0.0, high_pct=100.0)
+        y0, cb0, cr0 = colorspace.bgr_to_ycbcr(img)
+        y1, cb1, cr1 = colorspace.bgr_to_ycbcr(out)
+        expected = (y0 - y0.min()) / (y0.max() - y0.min()) * 255.0
+        # 两端可能越出色域，只核对中间未裁剪区域。
+        inner = (slice(None), slice(10, -10))
+        np.testing.assert_allclose(y1[inner], expected[inner], atol=1e-4)
+        np.testing.assert_allclose(cb1[inner], cb0[inner], atol=1e-4)
+        np.testing.assert_allclose(cr1[inner], cr0[inner], atol=1e-4)
+
+    @pytest.mark.parametrize(
+        "low,high", [(-1, 99), (1, 101), (50, 50), (99, 1), (np.nan, 99), (1, np.inf)]
+    )
+    def test_invalid_percentiles_raise(self, low, high):
+        with pytest.raises(ValueError, match="分位"):
+            enhance.contrast_stretch(
+                np.full((2, 3), 0.5, np.float32), low_pct=low, high_pct=high
+            )
+
     def test_stretches_range(self):
         rng = np.random.default_rng(2)
         img = (rng.uniform(0.3, 0.6, size=(50, 50))).astype(np.float32)
