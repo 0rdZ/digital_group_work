@@ -57,7 +57,7 @@ def test_edge_support_rewards_observed_page_sides():
     distance = cv2.distanceTransform(cv2.bitwise_not(edges), cv2.DIST_L2, 3)
     page = np.float32([[40, 35], [150, 35], [150, 165], [40, 165]])
     assert geometry._edge_support(page, distance, 2) == 1
-    assert geometry._edge_support(page + [10, 0], distance, 2) < 0.55
+    assert geometry._edge_support(page + np.array([10, 0]), distance, 2) < 0.55
 
 
 class TestDetectQuad:

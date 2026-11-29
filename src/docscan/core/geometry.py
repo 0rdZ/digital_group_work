@@ -279,8 +279,9 @@ def detect_quad(
         candidates.extend(_edge_quads(combined_edges, kernel))
     distance = cv2.distanceTransform(cv2.bitwise_not(edges), cv2.DIST_L2, 3)
 
-
-    def consider(quads: list[np.ndarray], edge_distance: np.ndarray, *, mask_candidate: bool = False) -> None:
+    def consider(
+        quads: list[np.ndarray], edge_distance: np.ndarray, *, mask_candidate: bool = False
+    ) -> None:
         nonlocal best_quad, best_score
         for candidate in quads:
             cand = order_points(candidate)
