@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from docscan.core import enhance
+from docscan.core import colorspace, enhance
 
 
 class TestGamma:
@@ -24,17 +24,35 @@ class TestGamma:
         out = enhance.apply_gamma(img, gamma=2.0)
         assert out.mean() > img.mean()
 
-    def test_invalid_gamma_raises(self):
-        with pytest.raises(ValueError):
-            enhance.gamma_lut(0.0)
-        with pytest.raises(ValueError):
-            enhance.gamma_lut(-1.0)
+    @pytest.mark.parametrize("gamma", [0.0, -1.0, np.nan, np.inf, -np.inf])
+    def test_invalid_gamma_raises(self, gamma):
+        with pytest.raises(ValueError, match="gamma"):
+            enhance.gamma_lut(gamma)
+        for dtype in (np.uint8, np.float32):
+            for shape in ((2, 3), (2, 3, 3)):
+                with pytest.raises(ValueError, match="gamma"):
+                    enhance.apply_gamma(np.zeros(shape, dtype=dtype), gamma)
 
     def test_float_input(self):
         img = np.full((20, 20), 0.25, np.float32)
         out = enhance.apply_gamma(img, gamma=2.0)
         assert out.dtype == np.float32
-        assert out.mean() > 0.25
+        np.testing.assert_allclose(out, 0.5, atol=1e-6)
+
+    @pytest.mark.parametrize("dtype", [np.uint8, np.float32])
+    def test_color_gamma_changes_only_luma(self, dtype):
+        # 选择不会发生色域裁剪的颜色，以解析式核对 Y 和 Cb/Cr。
+        img = np.array([[[51, 77, 102], [77, 102, 128]]], dtype=np.uint8)
+        if dtype == np.float32:
+            img = img.astype(np.float32) / 255.0
+        out = enhance.apply_gamma(img, gamma=2.0)
+        assert out.dtype == dtype
+        y0, cb0, cr0 = colorspace.bgr_to_ycbcr(img)
+        y1, cb1, cr1 = colorspace.bgr_to_ycbcr(out)
+        tolerance = 1.0 if dtype == np.uint8 else 1e-4
+        np.testing.assert_allclose(y1, np.sqrt(y0 / 255.0) * 255.0, atol=tolerance)
+        np.testing.assert_allclose(cb1, cb0, atol=tolerance)
+        np.testing.assert_allclose(cr1, cr0, atol=tolerance)
 
 
 class TestContrastStretch:
