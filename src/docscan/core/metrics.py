@@ -47,7 +47,11 @@ _SSIM_KERNEL = _gaussian_kernel()
 
 
 def ssim(ref: Image, test: Image) -> float:
-    """结构相似度（高斯窗 11×11，σ=1.5，与 skimage 默认参数一致）。
+    """结构相似度（高斯窗 11×11，σ=1.5）。
+
+    与 scikit-image 的 ``gaussian_weights=True, sigma=1.5,
+    use_sample_covariance=False`` 配置对拍（差 <0.01，见 ``test_freq.py``）。
+    注意 skimage 的**默认**是 7×7 均匀窗，与本实现不是同一组参数。
 
     公式（局部统计量经高斯加权）::
 
