@@ -39,6 +39,24 @@ class TestCER:
         assert metrics.cer("abcd", "abxd") == pytest.approx(1 / 4)
 
 
+class TestOcrAccuracy:
+    """识别率 = 1 − CER，且不为负（要求⑦的口径）。"""
+
+    def test_perfect_is_one(self):
+        assert metrics.ocr_accuracy("数字图像处理", "数字图像处理") == pytest.approx(1.0)
+
+    def test_one_error_in_ten(self):
+        assert metrics.ocr_accuracy("abcdefghij", "abcdefghiX") == pytest.approx(0.9)
+
+    def test_insertion_heavy_clamped_to_zero(self):
+        """纯插入使 CER > 1 时识别率截断为 0，而不是负数。"""
+        assert metrics.ocr_accuracy("abc", "aabbccdd") == 0.0
+
+    def test_empty_reference(self):
+        assert metrics.ocr_accuracy("", "") == pytest.approx(1.0)
+        assert metrics.ocr_accuracy("", "abc") == 0.0
+
+
 class TestPSNRSSIMExtras:
     def test_psnr_known_noise(self):
         """高斯噪声解析值验证（σ=0.02 → 34 dB）。"""

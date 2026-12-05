@@ -99,6 +99,18 @@ def cer(reference: str, hypothesis: str) -> float:
     return prev[-1] / len(ref)
 
 
+def ocr_accuracy(reference: str, hypothesis: str) -> float:
+    """OCR 字符识别率 = ``max(0, 1 − CER)``。
+
+    课程要求⑦写的是「OCR 识别率」，本项目用 CER 的补数表达：CER 对替换、
+    删除、插入三类错误一视同仁，比「正确字数 / 总字数」更能反映插入错误；
+    纯插入使 CER > 1 时截断到 0（识别率不应为负）。
+
+    注意：识别率的分辨率由参考文本长度决定，111 字的页面每错一个字就掉 0.9%。
+    """
+    return max(0.0, 1.0 - cer(reference, hypothesis))
+
+
 def sharpness(gray: Image) -> float:
     """清晰度：拉普拉斯响应方差（Tenengrad 变体）。
 
