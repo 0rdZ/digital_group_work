@@ -60,7 +60,8 @@ def export_pdf(
     images: list[Image],
     path: str | Path,
     *,
-    dpi: int = 300,
+    dpi: float | None = None,
+    page_width_mm: float = 210.0,
 ) -> Path:
     """多页导出 PDF。
 
@@ -68,10 +69,15 @@ def export_pdf(
     自动使用 CCITT G4，黑白文档体积通常只有彩色版的 1/20 以下；
     灰度页保持 ``mode="L"``、彩色页 ``mode="RGB"``，不会被误转成二值。
 
+    页面物理尺寸默认按 A4 宽度（210 mm）归一：固定 300 DPI 会把
+    960×1280 的页面印成 81×108 mm（A4 的一半不到），打印/归档时明显不对。
+    需要固定 DPI 时显式传 ``dpi``。
+
     Args:
         images: BGR / 灰度图像列表，每张一页。
         path: 输出 PDF 路径。
-        dpi: 页面分辨率（决定打印尺寸）。
+        dpi: 页面分辨率；为 None 时按首页宽度反算，使页宽等于 ``page_width_mm``。
+        page_width_mm: 目标页宽（毫米），仅 ``dpi`` 为 None 时生效。
 
     Returns:
         实际写入的路径。
@@ -89,6 +95,10 @@ def export_pdf(
         else:
             pil = PILImage.fromarray(arr[:, :, ::-1]).convert("RGB")
         pages.append(pil)
+
+    if dpi is None:
+        # 多页共用同一分辨率，故以首页宽度为准（同一份文档的页面宽度通常一致）
+        dpi = max(pages[0].width / (page_width_mm / 25.4), 1.0)
 
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)

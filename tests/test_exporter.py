@@ -61,3 +61,24 @@ class TestExportPdf:
         out = export_pdf([_bw_page()], tmp_path / "bw.pdf")
         assert _bits_per_component(out) == 1
         assert b"CCITTFaxDecode" in out.read_bytes()
+
+    def test_page_width_is_a4_by_default(self, tmp_path):
+        """页面物理宽度按 A4（210 mm）归一，而不是固定 300 DPI 的 81 mm。"""
+        pypdfium2 = pytest.importorskip("pypdfium2")
+        page = make_page(400, 560)
+        out = export_pdf([page], tmp_path / "a4.pdf")
+        pdf = pypdfium2.PdfDocument(str(out))
+        width_pt, height_pt = pdf[0].get_size()
+        pdf.close()
+        assert width_pt * 25.4 / 72 == pytest.approx(210.0, abs=1.0)
+        # 宽高比保持原图 400:560
+        assert height_pt / width_pt == pytest.approx(560 / 400, abs=0.01)
+
+    def test_explicit_dpi_overrides_page_width(self, tmp_path):
+        """显式给 dpi 时按 dpi 算页面尺寸（400 px @300 DPI = 96 pt）。"""
+        pypdfium2 = pytest.importorskip("pypdfium2")
+        out = export_pdf([make_page(400, 560)], tmp_path / "dpi.pdf", dpi=300)
+        pdf = pypdfium2.PdfDocument(str(out))
+        width_pt, _ = pdf[0].get_size()
+        pdf.close()
+        assert width_pt == pytest.approx(400 * 72 / 300, abs=1.0)
