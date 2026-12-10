@@ -65,6 +65,9 @@ class MainWindow(ttk.Frame):
         ttk.Button(bar, text="频谱选点", command=self._open_spectrum).pack(
             side=tk.LEFT, padx=(SP_2, 0)
         )
+        ttk.Button(bar, text="四角预览", command=self._open_quad).pack(
+            side=tk.LEFT, padx=(SP_2, 0)
+        )
         ttk.Button(bar, text="加载预设", command=self._load_preset).pack(
             side=tk.LEFT, padx=(SP_2, 0)
         )
@@ -162,6 +165,21 @@ class MainWindow(ttk.Frame):
         )
         view.pack(fill=tk.BOTH, expand=True, padx=SP_3, pady=SP_3)
         view.show(self._source)
+
+    def _open_quad(self) -> None:
+        """弹出四角预览：原图 + 检测到的四边形 + 置信度。"""
+        if self._source is None:
+            self.show_error("提示", "请先打开一张图像")
+            return
+        from docscan.ui.widgets.quad_view import open_quad_window
+
+        stage = self.controller.runner.get_stage("warp")
+        open_quad_window(
+            self,
+            self.theme,
+            self._source,
+            min_confidence=float(stage.params.get("min_confidence", 0.6)),
+        )
 
     def stage_list_rebuild_if_needed(self) -> None:
         """阶段启用状态在代码侧变化后，同步勾选框显示。"""

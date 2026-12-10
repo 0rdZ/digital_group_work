@@ -162,6 +162,27 @@ def test_parameter_labels_have_separate_rows(root, theme):
 
 
 
+def test_quad_view_reports_confidence_and_fallback(root, theme):
+    """四角预览要能画出四边形，并在检测失败时明确说「保留整图」。"""
+    import numpy as np
+
+    from docscan.ui.widgets.quad_view import QuadView
+
+    # 深色桌面上放一张白纸：应检出四角
+    page = np.full((400, 300, 3), 30, np.uint8)
+    page[40:360, 30:270] = 235
+    view = QuadView(root, theme, page)
+    assert view.quad is not None
+    assert view.quad.is_fallback is False
+    assert "置信度" in view.status.cget("text")
+
+    # 整幅白纸没有页面边界：必须 fallback，而不是随便框一块
+    blank = np.full((200, 160, 3), 235, np.uint8)
+    fallback = QuadView(root, theme, blank)
+    assert fallback.quad.is_fallback is True
+    assert "保留整图" in fallback.status.cget("text")
+
+
 def test_spectrum_view_marks_detected_peaks(root, theme):
     """频谱视图要把自动检出的候选峰标出来（绿圈 + 状态栏提示）。"""
     import numpy as np
