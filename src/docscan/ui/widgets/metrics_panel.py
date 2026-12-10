@@ -8,6 +8,9 @@ from tkinter import ttk
 from docscan.ocr.engine import OcrSummary
 from docscan.ui.theme import Theme
 
+# 值超过这个字符数就换行显示，避免被面板边缘裁掉
+_SHORT_VALUE = 16
+
 
 class MetricsPanel(ttk.Frame):
     """右侧指标面板。"""
@@ -18,6 +21,7 @@ class MetricsPanel(ttk.Frame):
         self._rows: dict[str, tuple[ttk.Label, ttk.Label]] = {}
         self._overall: tuple = (None, None, None, False)
         self._ocr: OcrSummary | None = None
+        self._wrap_labels: list[ttk.Label] = []
         self._last_render = ("overall", (None, None, None, False))  # 主题切换后重绘用
 
         head = ttk.Frame(self, style="Panel.TFrame")
@@ -33,12 +37,14 @@ class MetricsPanel(ttk.Frame):
         self._body = ttk.Frame(self, style="Panel.TFrame")
         self._body.pack(fill=tk.BOTH, expand=True, padx=12, pady=(0, 12))
 
+        self.bind("<Configure>", self._on_resize)
         self.show_overall(None)
 
     def _clear(self) -> None:
         for child in self._body.winfo_children():
             child.destroy()
         self._rows.clear()
+        self._wrap_labels.clear()
 
     def show_overall(
         self,
@@ -103,23 +109,41 @@ class MetricsPanel(ttk.Frame):
             self._add_row(key, text)
 
     def _add_row(self, key: str, value: str, color: str | None = None) -> None:
+        """一行键值。值太长时换行显示（面板只有 230px，长串会被裁掉）。
+
+        短值保持「键左值右」的单行布局；长值（如去网纹的候选峰坐标）改成
+        「键在上、值在下」并加 ``wraplength``，随面板宽度自适应。
+        """
         c = self._theme.colors
         row = ttk.Frame(self._body, style="Panel.TFrame")
         row.pack(fill=tk.X, pady=3)
-        ttk.Label(row, text=key, style="PanelDim.TLabel", width=10, anchor="w").pack(side=tk.LEFT)
+        key_label = ttk.Label(row, text=key, style="PanelDim.TLabel", width=10, anchor="w")
         val = ttk.Label(
             row,
             text=value,
             style="Metric.TLabel",
             foreground=color or c["text"],
-            anchor="e",
         )
-        val.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        if len(value) <= _SHORT_VALUE:
+            key_label.pack(side=tk.LEFT)
+            val.configure(anchor="e")
+            val.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        else:
+            key_label.pack(anchor="w")
+            val.configure(anchor="w", justify=tk.LEFT, wraplength=max(self.winfo_width() - 40, 120))
+            val.pack(fill=tk.X)
+            self._wrap_labels.append(val)
 
     def _add_note(self, text: str) -> None:
         ttk.Label(
             self._body, text=text, style="PanelDim.TLabel", wraplength=180, justify=tk.LEFT
         ).pack(fill=tk.X, pady=(4, 0))
+
+    def _on_resize(self, event) -> None:
+        """面板宽度变化时重算换行宽度（否则首次渲染按 1px 算会折得过窄）。"""
+        width = max(event.width - 40, 120)
+        for label in self._wrap_labels:
+            label.configure(wraplength=width)
 
     def apply_theme(self) -> None:
         """明暗切换后按最后一次渲染重绘（颜色取自最新 token）。"""

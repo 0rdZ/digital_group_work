@@ -261,3 +261,21 @@ def test_find_reference_prefers_sibling_then_gt_dir(tmp_path):
     (tmp_path / "a.txt").unlink()
     assert _find_reference(str(img)) == "乙"
     assert _find_reference(None) is None
+
+
+def test_metrics_panel_wraps_long_values(root, theme):
+    """长值（如去网纹的候选峰坐标）要换行，不能被面板边缘裁掉。"""
+    from docscan.ui.widgets.metrics_panel import MetricsPanel
+
+    panel = MetricsPanel(root, theme)
+    panel.show_stage(
+        "去网纹",
+        "自动找峰 4 点: [(-43, -30), (43, 30), (0, -22), (0, 22)]",
+        {"peaks": 4.0, "peak_drop_db": -198.99, "notch_ok": 1.0},
+        12.0,
+    )
+    assert panel._wrap_labels, "长值应走换行分支"
+    assert int(panel._wrap_labels[0].cget("wraplength")) > 0
+
+    panel.show_overall(123.0, 20.0, 0.9)
+    assert not panel._wrap_labels, "短值仍应是单行键值"
