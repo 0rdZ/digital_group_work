@@ -162,6 +162,22 @@ def test_parameter_labels_have_separate_rows(root, theme):
 
 
 
+def test_stage_label_font_stays_stable(root, theme):
+    """跑完一轮不该改字号：早先靠「加粗」标记已运行，点一下行名又跳回去。"""
+    from docscan.pipeline.stages import build_default_stages
+    from docscan.ui.widgets.stage_list import StageList
+
+    panel = StageList(root, lambda *_: None, lambda *_: None, theme)
+    panel.rebuild(build_default_stages())
+    before = str(panel._rows["warp"].cget("font"))
+
+    panel.set_stage_image_available("warp", True)
+    assert str(panel._rows["warp"].cget("font")) == before
+
+    panel.select("warp")  # 重建后同样不该变
+    assert str(panel._rows["warp"].cget("font")) == before
+
+
 def test_parameter_dropdown_stores_selected_value(root, theme):
     from tkinter import ttk
 

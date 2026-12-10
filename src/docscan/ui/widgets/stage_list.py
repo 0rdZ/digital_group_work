@@ -229,11 +229,13 @@ class StageList(ttk.Frame):
         return self._selected
 
     def set_stage_image_available(self, name: str, available: bool) -> None:
-        """该阶段已产出可查看的输出（行名加粗 + 状态点亮起）。"""
+        """该阶段已产出可查看的输出（行首状态点亮起）。
+
+        只改圆点颜色，**不动字体**：早先在这里 ``configure(font=bold)``，
+        而字体来自 ``theme.font`` 而非 ttk 样式，字号会跳一档；再点一下行名
+        触发 ``rebuild``，显式字体丢失又跳回去，现场看就是「字忽大忽小」。
+        """
         self._has_output[name] = available
-        label = self._rows.get(name)
-        if label is not None:
-            label.configure(font=self._theme.font("sm", bold=available))
         self._paint_dot(name)
 
     def reset_outputs(self) -> None:
