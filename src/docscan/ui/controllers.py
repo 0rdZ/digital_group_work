@@ -156,6 +156,9 @@ class AppController:
         from docscan.pipeline.config import PipelineConfig
 
         PipelineConfig.load(path).apply_to(self.stages)
+        # 预设改的是 stage.enabled / stage.params，勾选框与滑杆不会自己刷新；
+        # 不重建的话界面还显示旧状态，演示时会出现「勾选没变但结果变了」。
+        self.view.stage_list_rebuild_if_needed()
         self.view.log(f"预设已加载：{Path(path).name}")
         self.view.set_status(f"预设已加载：{Path(path).name}")
 

@@ -53,12 +53,16 @@ class _StubView:
     def __init__(self) -> None:
         self.logs: list[str] = []
         self.status = ""
+        self.rebuilds = 0
 
     def log(self, message: str, color=None) -> None:
         self.logs.append(message)
 
     def set_status(self, text: str) -> None:
         self.status = text
+
+    def stage_list_rebuild_if_needed(self) -> None:
+        self.rebuilds += 1
 
 
 class TestSaveDialog:
@@ -129,6 +133,8 @@ class TestPreset:
         by_name = {s.name: s for s in fresh.stages}
         assert by_name["warp"].enabled is False
         assert by_name["binarize"].params["block_size"] == 41
+        # 勾选框必须跟着预设刷新，否则界面显示旧状态、结果却按新预设跑
+        assert fresh.view.rebuilds == 1
 
 
 
