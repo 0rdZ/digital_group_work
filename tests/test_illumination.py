@@ -121,6 +121,17 @@ def test_full_color_page_without_paper_reference_is_preserved():
     np.testing.assert_array_equal(illumination.remove_shading(img), img)
 
 
+def test_almost_full_color_page_ignores_stray_neutral_pixels():
+    """JPEG 压缩会留下极少数近黑等通道像素，不能让它们主导背景估计。
+
+    旧实现只在「全部像素都判为彩色」时退出；一旦有 11 个这样的像素，
+    distance_transform 会把整页背景填成墨色，输出一大片黑块。
+    """
+    img = np.full((80, 100, 3), (0.1, 0.4, 0.8), np.float32)
+    img[3, 4] = (0.06, 0.06, 0.06)
+    img[60, 70] = (0.05, 0.05, 0.05)
+    np.testing.assert_array_equal(illumination.remove_shading(img), img)
+
 
 @pytest.mark.parametrize("sigmas,weights", [
     ((), ()), ((2,), (0,)), ((2,), (-1,)), ((2,), (np.nan,)),

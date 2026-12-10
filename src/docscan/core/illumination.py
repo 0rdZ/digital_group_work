@@ -86,8 +86,11 @@ def remove_shading(
         y, cb, cr = colorspace.bgr_to_ycbcr(arr)
         _, saturation, _ = colorspace.bgr_to_hsv(arr)
         excluded = saturation > 0.15
-        if excluded.all():
-            # 全幅彩色且没有纸面参照时，无法可靠推断纸面光照。
+        # 几乎整幅被判为彩色（强偏色、彩色纸）时，等于没有纸面参照。
+        # 这里按比例判而不是 excluded.all()：JPEG 压缩会让极少数近黑像素
+        # 恰好三通道相等（S≈0），这些像素一旦成为唯一「参照」，
+        # distance_transform 就会把整页背景填成墨色，输出一大片黑块。
+        if excluded.mean() >= 0.9:
             return arr.copy()
         plane = (y / 255.0).astype(np.float32)
         bg = estimate_background(plane, sigma=sigma, exclude_mask=excluded)
