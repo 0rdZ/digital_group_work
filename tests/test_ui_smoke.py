@@ -162,6 +162,25 @@ def test_parameter_labels_have_separate_rows(root, theme):
 
 
 
+def test_spectrum_view_marks_detected_peaks(root, theme):
+    """频谱视图要把自动检出的候选峰标出来（绿圈 + 状态栏提示）。"""
+    import numpy as np
+
+    from docscan.ui.widgets.spectrum_view import SpectrumView
+
+    yy, xx = np.mgrid[0:160, 0:160]
+    striped = 0.5 + 0.2 * np.cos(2 * np.pi * (xx * 0.25 + yy * 0.12))
+    img = np.clip(striped, 0, 1).astype(np.float32)
+
+    view = SpectrumView(root, theme, detect_params={"top_n": 4, "max_period_px": 64})
+    view.show(img)
+
+    assert view.auto_peaks, "正弦条纹必然在谱上留下峰"
+    assert "候选峰" in view.status.cget("text")
+    # 峰必须成对出现（共轭对称），否则画出来的圈会一半缺失
+    assert {(-du, -dv) for du, dv in view.auto_peaks} & set(view.auto_peaks)
+
+
 def test_stage_label_font_stays_stable(root, theme):
     """跑完一轮不该改字号：早先靠「加粗」标记已运行，点一下行名又跳回去。"""
     from docscan.pipeline.stages import build_default_stages

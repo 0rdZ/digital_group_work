@@ -154,7 +154,12 @@ class MainWindow(ttk.Frame):
         win = tk.Toplevel(self)
         win.title("幅度谱 · 陷波选点")
         win.geometry("760x640")
-        view = SpectrumView(win, self.theme, on_points_changed=self.controller.apply_manual_peaks)
+        view = SpectrumView(
+            win,
+            self.theme,
+            on_points_changed=self.controller.apply_manual_peaks,
+            detect_params=dict(self.controller.runner.get_stage("freq").params),
+        )
         view.pack(fill=tk.BOTH, expand=True, padx=SP_3, pady=SP_3)
         view.show(self._source)
 
