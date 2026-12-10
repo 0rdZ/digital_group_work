@@ -21,7 +21,8 @@
   阅读顺序正确；多栏/表格会串行，不能直接用于版面分析；
 * ``text_score=0.5`` 以下的检测框被丢弃 —— 漏行在 CER 里按删除计错，
   这正是「端到端识别率」应有的口径；
-* 只返回文本、不返回置信度：CER 只需要文本，置信度是模型自评，不能替代 GT。
+* 返回文本 + 行级置信度（``recognize_detail``）：置信度只是模型自评，
+  不能替代 GT —— CER 仍然必须有参考文本才算得出来。
 
 评测注意：前端的长边 2000 上限意味着 2480×3508 的 300 DPI 页面实际按
 1414×2000 识别。采样实验里的 DPI 是「输入采样率」，不是 OCR 实际看到的
@@ -31,10 +32,41 @@
 from __future__ import annotations
 
 import logging
+import time
+from dataclasses import dataclass, replace
 
 from docscan.core.types import Image, to_uint8
 
 log = logging.getLogger("docscan.ocr")
+
+
+@dataclass(frozen=True)
+class OcrSummary:
+    """一次 OCR 的结构化结果（界面评测面板用）。
+
+    ``cer`` / ``reference_chars`` 只有在调用方找到参考文本（GT）时才有值：
+    CER 必须有参照物才能算，没有 GT 时只报字数与置信度。
+    """
+
+    text: str
+    lines: int
+    mean_score: float
+    chars: int
+    elapsed_ms: float = 0.0
+    cer: float | None = None
+    reference_chars: int = 0
+
+    @property
+    def accuracy(self) -> float | None:
+        """识别率 = max(0, 1 − CER)；无 GT 时为 None。"""
+        return None if self.cer is None else max(0.0, 1.0 - self.cer)
+
+    def with_reference(self, reference: str) -> OcrSummary:
+        """补上参考文本，算出 CER。"""
+        from docscan.core.metrics import cer as cer_fn
+
+        ref = "".join(reference.split())
+        return replace(self, cer=cer_fn(reference, self.text), reference_chars=len(ref))
 
 
 class OcrEngine:
@@ -74,6 +106,11 @@ class OcrEngine:
         Returns:
             识别出的全文（各文本行以换行连接）；不可用或失败时返回 None。
         """
+        summary = self.recognize_detail(img)
+        return None if summary is None else summary.text
+
+    def recognize_detail(self, img: Image) -> OcrSummary | None:
+        """识别并返回字数、行数、平均置信度（供界面评测面板显示）。"""
         if not self.available():
             return None
         if self._engine is None:
@@ -82,15 +119,25 @@ class OcrEngine:
             self._engine = RapidOCR()
 
         u8 = to_uint8(img)
+        started = time.perf_counter()
         try:
             result, _elapsed = self._engine(u8)
         except Exception as exc:
             log.warning("OCR 识别失败：%s", exc)
             return None
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
 
         if not result:
-            return ""
-        return "\n".join(str(line[1]) for line in result)
+            return OcrSummary("", 0, 0.0, 0, elapsed_ms)
+        text = "\n".join(str(line[1]) for line in result)
+        scores = [float(line[2]) for line in result if len(line) > 2]
+        return OcrSummary(
+            text=text,
+            lines=len(result),
+            mean_score=sum(scores) / len(scores) if scores else 0.0,
+            chars=len("".join(text.split())),
+            elapsed_ms=elapsed_ms,
+        )
 
 
 _default_engine: OcrEngine | None = None

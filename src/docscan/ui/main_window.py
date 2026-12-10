@@ -126,7 +126,7 @@ class MainWindow(ttk.Frame):
         # 右：指标
         right = ttk.Frame(panes, width=230)
         panes.add(right, weight=0)
-        self.metrics = MetricsPanel(right, self.theme)
+        self.metrics = MetricsPanel(right, self.theme, on_ocr=self.controller.run_ocr)
         self.metrics.pack(fill=tk.BOTH, expand=True)
 
     def _build_statusbar(self) -> None:
@@ -298,6 +298,20 @@ class MainWindow(ttk.Frame):
         self.set_busy(False)
 
     # ---- 杂项 ----
+
+    def on_ocr_done(self, summary) -> None:
+        """OCR 评测结果回填：面板显示字数/置信度/CER，日志留一行摘要。"""
+        self.metrics.show_ocr(summary)
+        if summary is None:
+            self.log("OCR 不可用（未安装 RapidOCR），跳过评测", color=self.theme.colors["warn"])
+            self.set_status("OCR 不可用")
+            return
+        parts = [f"{summary.chars} 字", f"置信度 {summary.mean_score:.2f}"]
+        if summary.cer is not None:
+            parts.append(f"CER {summary.cer:.4f}")
+            parts.append(f"识别率 {(summary.accuracy or 0.0):.1%}")
+        self.log("OCR：" + " · ".join(parts) + f"（{summary.elapsed_ms:.0f} ms）")
+        self.set_status("OCR 评测完成")
 
     def log(self, message: str, color: str | None = None) -> None:
         self.log_view.append(message, color=color)

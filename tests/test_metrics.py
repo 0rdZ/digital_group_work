@@ -77,3 +77,21 @@ class TestPSNRSSIMExtras:
 
         with pytest.raises(ValueError):
             metrics.psnr(np.zeros((10, 10)), np.zeros((20, 20)))
+
+
+def test_ocr_summary_needs_reference_for_cer():
+    """没有参考文本时不能给识别率，有 GT 才补 CER。"""
+    from docscan.ocr.engine import OcrSummary
+
+    s = OcrSummary(text="数字图像处理", lines=1, mean_score=0.98, chars=6)
+    assert s.cer is None
+    assert s.accuracy is None
+
+    same = s.with_reference("数字图像处理")
+    assert same.cer == 0.0
+    assert same.accuracy == 1.0
+    assert same.reference_chars == 6
+
+    missing = s.with_reference("数字图像处理课程")
+    assert missing.cer == pytest.approx(2 / 8)
+    assert missing.accuracy == pytest.approx(1 - 2 / 8)

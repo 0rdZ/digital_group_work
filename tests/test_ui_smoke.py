@@ -245,3 +245,19 @@ def test_parameter_dropdown_stores_selected_value(root, theme):
     box.event_generate("<<ComboboxSelected>>")
     spec = next(s for s in stage.params_spec if s.key == "method")
     assert stage.params["method"] == spec.choices[1][0]
+
+
+def test_find_reference_prefers_sibling_then_gt_dir(tmp_path):
+    """参考文本查找：同名 .txt 优先，其次 gt/ 子目录；没有就返回 None。"""
+    from docscan.ui.controllers import _find_reference
+
+    img = tmp_path / "a.jpg"
+    img.write_bytes(b"")
+    (tmp_path / "a.txt").write_text("甲", encoding="utf-8")
+    (tmp_path / "gt").mkdir()
+    (tmp_path / "gt" / "a.txt").write_text("乙", encoding="utf-8")
+
+    assert _find_reference(str(img)) == "甲"
+    (tmp_path / "a.txt").unlink()
+    assert _find_reference(str(img)) == "乙"
+    assert _find_reference(None) is None
