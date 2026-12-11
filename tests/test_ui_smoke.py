@@ -383,3 +383,52 @@ def test_stage_list_is_scrollable(root, theme):
     root.update_idletasks()
     after = panel._canvas.bbox("all")[3]
     assert after > before
+
+
+def test_stage_list_wheel_is_swallowed_so_dropdown_keeps_value(root, theme):
+    """滚轮停在「方法」下拉框上时，只能滚列表，不能改选项。"""
+    from tkinter import ttk
+
+    from docscan.pipeline.stages import build_default_stages
+    from docscan.ui.widgets.stage_list import StageList
+
+    panel = StageList(root, lambda *_: None, lambda *_: None, theme)
+    panel.pack(fill=tk.BOTH, expand=True)
+    panel.rebuild(build_default_stages())
+    panel.select("enhance")
+    root.update_idletasks()
+
+    def find(widget):
+        for child in widget.winfo_children():
+            if isinstance(child, ttk.Combobox):
+                return child
+            found = find(child)
+            if found is not None:
+                return found
+        return None
+
+    box = find(panel)
+    assert box is not None
+    before = box.get()
+    box.event_generate("<MouseWheel>", delta=-120)
+    root.update()
+    assert box.get() == before, "滚轮不该改下拉框的取值"
+
+
+def test_stage_list_scrollregion_never_shrinks_below_content(root, theme):
+    """滚动范围不能小于内容高度，否则能滑出空白。"""
+    from docscan.pipeline.stages import build_default_stages
+    from docscan.ui.widgets.stage_list import StageList
+
+    panel = StageList(root, lambda *_: None, lambda *_: None, theme)
+    panel.rebuild(build_default_stages())
+    panel.select("binarize")   # 展开参数区，内容变高
+    root.update_idletasks()
+
+    region = [int(float(v)) for v in panel._canvas.cget("scrollregion").split()]
+    assert region[3] >= panel._body.winfo_reqheight()
+
+    class _Wheel:
+        delta = 120
+
+    assert panel._on_wheel(_Wheel()) == "break"

@@ -93,7 +93,8 @@ class StageList(ttk.Frame):
                 self._build_param_area(stage)
 
         self._paint_selection()
-        self._bind_wheel()   # 重建后新行也要能滚
+        self._bind_wheel()          # 重建后新行也要能滚
+        self._update_scrollregion()  # 内容高度变了，重算范围
 
     def _build_stage_row(self, index: int, stage: Stage) -> None:
         row = ttk.Frame(self._body, style="Panel.TFrame")
@@ -128,11 +129,25 @@ class StageList(ttk.Frame):
 
     def _on_body_configure(self, _event=None) -> None:
         """内容高度变化（重建、展开参数区）后更新滚动范围。"""
-        self._canvas.configure(scrollregion=self._canvas.bbox("all"))
+        self._update_scrollregion()
 
     def _on_canvas_configure(self, event) -> None:
         """内嵌窗口宽度跟随画布，避免行被截断。"""
         self._canvas.itemconfigure(self._window, width=event.width)
+        self._update_scrollregion()
+
+    def _update_scrollregion(self) -> None:
+        """滚动范围取 ``max(内容高, 画布高)``。
+
+        直接用 ``bbox("all")`` 时，内容比视口矮（或几何还没稳定）会让范围
+        小于视口，滚动条就能把内容推上去，顶部/底部露出空白。把范围下限
+        钉在视口高度，内容放得下时 yview 恒为 (0,1)，怎么滚都不动。
+        """
+        if not self._canvas.winfo_exists():
+            return
+        width = max(self._canvas.winfo_width(), 1)
+        height = max(self._body.winfo_reqheight(), self._canvas.winfo_height(), 1)
+        self._canvas.configure(scrollregion=(0, 0, width, height))
 
     def _on_scroll_set(self, first: str, last: str) -> None:
         """内容放得下时把滚动条收起来，放不下再显示。"""
@@ -156,8 +171,15 @@ class StageList(ttk.Frame):
         for child in target.winfo_children():
             self._bind_wheel(child)
 
-    def _on_wheel(self, event) -> None:
-        self._canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+    def _on_wheel(self, event) -> str:
+        """滚动列表，并拦住控件自己的滚轮行为。
+
+        不返回 ``"break"`` 的话，鼠标停在「方法」下拉框或滑杆上滚动时，
+        ttk 的类绑定还会把选项/数值一起改掉——用户只是想滚列表。
+        """
+        if self._body.winfo_reqheight() > self._canvas.winfo_height():
+            self._canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+        return "break"
 
     def _build_param_area(self, stage: Stage) -> None:
         """在选中阶段下方展开参数编辑区（无参数的阶段不展开）。"""
