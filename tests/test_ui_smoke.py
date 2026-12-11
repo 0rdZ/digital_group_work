@@ -432,3 +432,93 @@ def test_stage_list_scrollregion_never_shrinks_below_content(root, theme):
         delta = 120
 
     assert panel._on_wheel(_Wheel()) == "break"
+
+
+def test_stage_row_click_toggles_param_area(root, theme):
+    """点一次展开参数区，再点同一行收起，点别的行则换过去。"""
+    from tkinter import ttk
+
+    from docscan.pipeline.stages import build_default_stages
+    from docscan.ui.widgets.stage_list import StageList
+
+    panel = StageList(root, lambda *_: None, lambda *_: None, theme)
+    panel.rebuild(build_default_stages())
+
+    def controls():
+        found = []
+
+        def walk(widget):
+            for child in widget.winfo_children():
+                if isinstance(child, (ttk.Combobox, ttk.Scale)):
+                    found.append(child)
+                walk(child)
+
+        walk(panel)
+        return found
+
+    panel.select("enhance")
+    assert panel.selected == "enhance"
+    assert controls(), "展开后应出现参数控件"
+
+    panel.select("enhance")          # 再点同一行
+    assert panel.selected is None
+    assert not controls(), "收起后参数控件应消失"
+
+    panel.select("warp")
+    panel.select("enhance")          # 点别的行应切换过去
+    assert panel.selected == "enhance"
+
+
+def _contrast_ratio(a: str, b: str) -> float:
+    """WCAG 对比度（1~21），用来卡「正文看得清」。"""
+
+    def lum(hex_color: str) -> float:
+        parts = [int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+
+        def f(c: float) -> float:
+            return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+        r, g, bl = (f(p) for p in parts)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+
+    la, lb = lum(a), lum(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def test_ocr_text_window_has_readable_contrast(root, theme):
+    """识别文本窗口用 panel 作底、text 作字，两套主题都要看得清。"""
+    import tkinter as tk
+
+    from docscan.ui.theme import DARK, LIGHT
+    from docscan.ui.widgets.ocr_text_view import open_ocr_text_window
+
+    win = open_ocr_text_window(root, theme, "数字图像处理", lines=1)
+    root.update_idletasks()
+
+    def find_text(widget):
+        for child in widget.winfo_children():
+            if isinstance(child, tk.Text):
+                return child
+            found = find_text(child)
+            if found is not None:
+                return found
+        return None
+
+    body = find_text(win)
+    assert body is not None
+    assert body.cget("bg") == theme.colors["panel"]
+    assert body.cget("fg") == theme.colors["text"]
+    assert _contrast_ratio(body.cget("bg"), body.cget("fg")) >= 4.5
+
+    # 切到亮色后重新着色，对比度同样要够（早先底色用了 canvas，亮色下是深灰）
+    theme.dark = False
+    theme.colors = dict(LIGHT)
+    win.apply_theme()
+    assert body.cget("bg") == LIGHT["panel"]
+    assert _contrast_ratio(body.cget("bg"), body.cget("fg")) >= 4.5
+
+    theme.dark = True
+    theme.colors = dict(DARK)
+    win.apply_theme()
+    assert _contrast_ratio(body.cget("bg"), body.cget("fg")) >= 4.5
+    win.destroy()

@@ -2,6 +2,10 @@
 
 识别率是数字，识别文本是证据——「111 字 / CER 0.0090」和「看到这 111 个字
 长什么样」是两种说服力。日志面板只记一行摘要，全文放这里。
+
+配色一律取自主题 token：底色用 ``panel``（正文表面）而不是 ``canvas``——
+后者是照片的深色衬底，亮色主题下仍是深灰，正文压上去就看不清了。
+窗口是独立 Toplevel，切换主题后靠 ``<FocusIn>`` 重新着色。
 """
 
 from __future__ import annotations
@@ -19,7 +23,7 @@ def open_ocr_text_window(
 
     Args:
         parent: 父窗口（一般是主窗口）。
-        theme: 主题（取等宽/正文字体与配色）。
+        theme: 主题（取正文字体与配色，切换后自动跟随）。
         text: OCR 识别出的全文。
         lines: 文本行数（仅用于标题栏显示）。
     """
@@ -32,15 +36,12 @@ def open_ocr_text_window(
     frame = ttk.Frame(win)
     frame.pack(fill=tk.BOTH, expand=True, padx=SP_3, pady=SP_3)
 
-    colors = theme.colors
     body = tk.Text(
         frame,
         wrap="char",
         font=theme.font("md"),
-        bg=colors["canvas"],
-        fg=colors["text"],
-        insertbackground=colors["text"],
         relief=tk.FLAT,
+        highlightthickness=1,
         padx=SP_2,
         pady=SP_2,
         spacing1=2,
@@ -67,4 +68,21 @@ def open_ocr_text_window(
 
     button.configure(command=copy)
     button.pack(side=tk.RIGHT)
+
+    def apply_theme() -> None:
+        """正文表面用 panel、文字用 text：两套主题下都是高对比。"""
+        c = theme.colors
+        body.configure(
+            bg=c["panel"],
+            fg=c["text"],
+            insertbackground=c["text"],
+            selectbackground=c["accent"],
+            selectforeground=c["panel"],
+            highlightbackground=c["border"],
+            highlightcolor=c["border"],
+        )
+
+    apply_theme()
+    win.bind("<FocusIn>", lambda _e: apply_theme())  # 主窗口切主题后回到本窗口即刷新
+    win.apply_theme = apply_theme  # 供测试或外部主动刷新
     return win
