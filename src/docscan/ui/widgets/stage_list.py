@@ -292,7 +292,14 @@ class StageList(ttk.Frame):
     # ---- 状态 ----
 
     def select(self, name: str) -> None:
-        """选中并展开某阶段，同时通知外部查看其输出。"""
+        """点击阶段名：展开参数区并查看输出；再点同一行则收起。
+
+        收起时不动画布——用户只是想把参数区让出来，不是想切换视图。
+        """
+        if self._selected == name:
+            self._selected = None
+            self.rebuild(self._stages)
+            return
         self._selected = name
         self.rebuild(self._stages)
         self._on_select(name)
