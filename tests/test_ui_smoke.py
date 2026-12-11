@@ -176,6 +176,14 @@ def test_quad_view_reports_confidence_and_fallback(root, theme):
     assert view.quad.is_fallback is False
     assert "置信度" in view.status.cget("text")
 
+    # 框、角点、编号同色，避免「图例说橙色、看着像红框」
+    fills = {
+        view.canvas.itemcget(item, "fill")
+        for item in view.canvas.find_all()
+        if view.canvas.type(item) in ("line", "oval", "text")
+    }
+    assert len(fills) == 1, fills
+
     # 整幅白纸没有页面边界：必须 fallback，而不是随便框一块
     blank = np.full((200, 160, 3), 235, np.uint8)
     fallback = QuadView(root, theme, blank)

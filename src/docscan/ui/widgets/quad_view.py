@@ -114,11 +114,13 @@ class QuadView(ttk.Frame):
         pts = [(x0 + x * self._scale, y0 + y * self._scale) for x, y in self.quad.points]
         flat = [v for p in pts for v in p]
         self.canvas.create_line(*flat, *pts[0], fill=c["warn"], width=2)
+        # 框、点、编号统一用 warn（橙），与图例「橙色框 = 检测到的页面」一致；
+        # 早先点与编号用 error（红），红点更抢眼，整体看着像红框。
         for i, (x, y) in enumerate(pts):
             r = self.CORNER_R
-            self.canvas.create_oval(x - r, y - r, x + r, y + r, fill=c["error"], outline="")
+            self.canvas.create_oval(x - r, y - r, x + r, y + r, fill=c["warn"], outline="")
             self.canvas.create_text(
-                x, y - r - 9, text=_LABELS[i], fill=c["error"],
+                x, y - r - 9, text=_LABELS[i], fill=c["warn"],
                 font=self._theme.font("sm", bold=True),
             )
 
