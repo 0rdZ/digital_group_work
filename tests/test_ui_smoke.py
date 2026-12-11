@@ -201,6 +201,17 @@ def test_spectrum_view_marks_detected_peaks(root, theme):
     # 峰必须成对出现（共轭对称），否则画出来的圈会一半缺失
     assert {(-du, -dv) for du, dv in view.auto_peaks} & set(view.auto_peaks)
 
+    def ovals():
+        return [i for i in view.canvas.find_all() if view.canvas.type(i) == "oval"]
+
+    # 候选峰已是共轭成对的，每个只画一个圈；多画说明又镜像了一次
+    assert len(ovals()) == len(view.auto_peaks)
+
+    # 手动点只记一个，按 (u,v) → (-u,-v) 补出对称点
+    view.points.append((10, 5))
+    view._redraw()
+    assert len(ovals()) == len(view.auto_peaks) + 2
+
 
 def test_stage_label_font_stays_stable(root, theme):
     """跑完一轮不该改字号：早先靠「加粗」标记已运行，点一下行名又跳回去。"""

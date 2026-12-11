@@ -143,20 +143,23 @@ class SpectrumView(ttk.Frame):
         half_h = ih * self._scale / 2
         half_w = iw * self._scale / 2
 
-        def draw(pts, color: str, radius: int, dashed: bool = False) -> None:
-            for du, dv in pts:
-                x = cx_disp - half_w + (self._shape[1] // 2 + du) * self._scale
-                y = cy_disp - half_h + (self._shape[0] // 2 + dv) * self._scale
-                for px in (x, 2 * cx_disp - x):  # 本点 + 对称点
-                    self.canvas.create_oval(
-                        px - radius, y - radius, px + radius, y + radius,
-                        outline=color, width=2,
-                        dash=(4, 3) if dashed else (),
-                    )
+        def draw_point(du: int, dv: int, color: str, radius: int, dashed: bool = False) -> None:
+            x = cx_disp - half_w + (self._shape[1] // 2 + du) * self._scale
+            y = cy_disp - half_h + (self._shape[0] // 2 + dv) * self._scale
+            self.canvas.create_oval(
+                x - radius, y - radius, x + radius, y + radius,
+                outline=color, width=2,
+                dash=(4, 3) if dashed else (),
+            )
 
-        # 自动检出的候选峰用虚线绿圈，手动加的陷波点用实线红圈，一眼区分
-        draw(self.auto_peaks, c["ok"], self.AUTO_R, dashed=True)
-        draw(self.points, c["error"], self.MARKER_R)
+        # 自动检出的候选峰本身已是共轭成对的（含 ±），直接画，不能再镜像一次；
+        # 手动点只记一个，按 (u,v) → (-u,-v) 补出对称点。
+        for du, dv in self.auto_peaks:
+            draw_point(du, dv, c["ok"], self.AUTO_R, dashed=True)
+        for du, dv in self.points:
+            draw_point(du, dv, c["error"], self.MARKER_R)
+            if (du, dv) != (-du, -dv):
+                draw_point(-du, -dv, c["error"], self.MARKER_R)
 
     def _on_click(self, event) -> None:
         if self._pil is None or self._shape is None:
