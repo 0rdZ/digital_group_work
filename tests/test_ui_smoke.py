@@ -363,3 +363,23 @@ def test_metrics_panel_offers_ocr_text_button(root, theme):
         return None
 
     assert find_button(panel) is not None
+
+
+def test_stage_list_is_scrollable(root, theme):
+    """左侧面板内容超出高度时要有滚动条，且滚动范围随内容更新。"""
+    from docscan.pipeline.stages import build_default_stages
+    from docscan.ui.widgets.stage_list import StageList
+
+    panel = StageList(root, lambda *_: None, lambda *_: None, theme)
+    panel.rebuild(build_default_stages())
+    root.update_idletasks()
+
+    box = panel._canvas.bbox("all")
+    assert box is not None, "内嵌窗口应已生成"
+    assert box[3] >= panel._body.winfo_reqheight() - 1
+
+    before = box[3]
+    panel.select("binarize")  # 展开参数区，内容变高
+    root.update_idletasks()
+    after = panel._canvas.bbox("all")[3]
+    assert after > before

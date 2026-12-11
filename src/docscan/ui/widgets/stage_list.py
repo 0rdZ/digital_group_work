@@ -58,8 +58,23 @@ class StageList(ttk.Frame):
         ttk.Label(self, text="勾选启用 · 点击名称查看输出与参数", style="PanelDim.TLabel").pack(
             anchor="w", padx=SP_3, pady=(0, SP_2)
         )
-        self._body = ttk.Frame(self, style="Panel.TFrame")
-        self._body.pack(fill=tk.BOTH, expand=True, padx=SP_2, pady=(0, SP_3))
+        # 阶段多、参数区展开后总高度会超出窗口，所以放进可滚动的 Canvas 里
+        outer = ttk.Frame(self, style="Panel.TFrame")
+        outer.pack(fill=tk.BOTH, expand=True, padx=(SP_2, 0), pady=(0, SP_3))
+        self._canvas = tk.Canvas(
+            outer, highlightthickness=0, bd=0, bg=self._theme.colors["panel"]
+        )
+        self._scroll = ttk.Scrollbar(outer, orient=tk.VERTICAL, command=self._canvas.yview)
+        self._scroll_visible = True   # 必须先于 yscrollcommand 初始化，回调会立刻触发
+        self._canvas.configure(yscrollcommand=self._on_scroll_set)
+        self._canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self._scroll.pack(side=tk.RIGHT, fill=tk.Y)
+
+        self._body = ttk.Frame(self._canvas, style="Panel.TFrame")
+        self._window = self._canvas.create_window((0, 0), window=self._body, anchor="nw")
+        self._body.bind("<Configure>", self._on_body_configure)
+        self._canvas.bind("<Configure>", self._on_canvas_configure)
+        self._canvas.bind("<MouseWheel>", self._on_wheel)
 
     # ---- 构建 ----
 
@@ -78,6 +93,7 @@ class StageList(ttk.Frame):
                 self._build_param_area(stage)
 
         self._paint_selection()
+        self._bind_wheel()   # 重建后新行也要能滚
 
     def _build_stage_row(self, index: int, stage: Stage) -> None:
         row = ttk.Frame(self._body, style="Panel.TFrame")
@@ -107,6 +123,41 @@ class StageList(ttk.Frame):
         self._vars[stage.name] = var
         self._rows[stage.name] = label
         self._paint_dot(stage.name)
+
+    # ---- 滚动 ----
+
+    def _on_body_configure(self, _event=None) -> None:
+        """内容高度变化（重建、展开参数区）后更新滚动范围。"""
+        self._canvas.configure(scrollregion=self._canvas.bbox("all"))
+
+    def _on_canvas_configure(self, event) -> None:
+        """内嵌窗口宽度跟随画布，避免行被截断。"""
+        self._canvas.itemconfigure(self._window, width=event.width)
+
+    def _on_scroll_set(self, first: str, last: str) -> None:
+        """内容放得下时把滚动条收起来，放不下再显示。"""
+        need = not (float(first) <= 0.0 and float(last) >= 1.0)
+        if need != self._scroll_visible:
+            self._scroll_visible = need
+            if need:
+                self._scroll.pack(side=tk.RIGHT, fill=tk.Y)
+            else:
+                self._scroll.pack_forget()
+        self._scroll.set(first, last)
+
+    def _bind_wheel(self, widget=None) -> None:
+        """把滚轮绑到每一行上。
+
+        不能用 bind_all + Enter/Leave：鼠标移到内嵌窗口的子控件上时，
+        Canvas 会收到 <Leave>，滚轮立刻失效。
+        """
+        target = widget or self._body
+        target.bind("<MouseWheel>", self._on_wheel)
+        for child in target.winfo_children():
+            self._bind_wheel(child)
+
+    def _on_wheel(self, event) -> None:
+        self._canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
 
     def _build_param_area(self, stage: Stage) -> None:
         """在选中阶段下方展开参数编辑区（无参数的阶段不展开）。"""
@@ -262,6 +313,7 @@ class StageList(ttk.Frame):
 
     def apply_theme(self) -> None:
         """明暗切换后重绘（标签底色、状态点）。"""
+        self._canvas.configure(bg=self._theme.colors["panel"])
         self.rebuild(self._stages)
 
 
