@@ -298,3 +298,20 @@ def test_metrics_panel_wraps_long_values(root, theme):
 
     panel.show_overall(123.0, 20.0, 0.9)
     assert not panel._wrap_labels, "短值仍应是单行键值"
+
+
+def test_canvas_redraw_is_throttled(root, theme):
+    """拖动时重绘要节流：连续 Configure 只排一次延迟重绘，停手后补画。"""
+    import numpy as np
+
+    from docscan.ui.widgets.image_canvas import ImageCanvas
+
+    canvas = ImageCanvas(root, theme)
+    canvas.show(np.full((400, 300, 3), 200, np.uint8))
+
+    canvas._on_configure()          # 第一次立即重绘
+    canvas._on_configure()          # 紧接着的事件应被合并成一次延迟任务
+    assert canvas._redraw_job is not None
+
+    canvas._settle()
+    assert canvas._redraw_job is None
