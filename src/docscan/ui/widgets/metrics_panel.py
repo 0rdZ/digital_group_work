@@ -7,6 +7,7 @@ from tkinter import ttk
 
 from docscan.ocr.engine import OcrSummary
 from docscan.ui.theme import Theme
+from docscan.ui.widgets.ocr_text_view import open_ocr_text_window
 
 # 值超过这个字符数就换行显示，避免被面板边缘裁掉
 _SHORT_VALUE = 16
@@ -94,6 +95,13 @@ class MetricsPanel(ttk.Frame):
             self._add_row("CER", f"{summary.cer:.4f}")
             self._add_row("识别率", f"{(summary.accuracy or 0.0):.1%}")
         self._add_row("OCR 耗时", f"{summary.elapsed_ms:.0f} ms")
+        if summary.text:
+            ttk.Button(
+                self._body, text="查看识别文本", padding=(6, 0),
+                command=lambda t=summary.text, n=summary.lines: open_ocr_text_window(
+                    self.winfo_toplevel(), self._theme, t, lines=n
+                ),
+            ).pack(anchor="w", pady=(4, 0))
 
     def show_stage(
         self, label: str, notes: str, metrics: dict[str, float], elapsed_ms: float

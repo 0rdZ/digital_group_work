@@ -315,3 +315,51 @@ def test_canvas_redraw_is_throttled(root, theme):
 
     canvas._settle()
     assert canvas._redraw_job is None
+
+
+def test_ocr_text_window_shows_full_text(root, theme):
+    """识别文本窗口要原样显示全文，并给出字数行数。"""
+    import tkinter as tk
+
+    from docscan.ui.widgets.ocr_text_view import open_ocr_text_window
+
+    text = "数字图像处理\n第二行文本"
+    win = open_ocr_text_window(root, theme, text, lines=2)
+    root.update_idletasks()
+
+    def find_text(widget):
+        for child in widget.winfo_children():
+            if isinstance(child, tk.Text):
+                return child
+            found = find_text(child)
+            if found is not None:
+                return found
+        return None
+
+    body = find_text(win)
+    assert body is not None
+    assert body.get("1.0", "end-1c") == text
+    assert "11 字" in win.title()  # 去空白后 11 字
+    win.destroy()
+
+
+def test_metrics_panel_offers_ocr_text_button(root, theme):
+    """OCR 结果里带文本时，面板要给一个查看全文的入口。"""
+    from tkinter import ttk
+
+    from docscan.ocr.engine import OcrSummary
+    from docscan.ui.widgets.metrics_panel import MetricsPanel
+
+    panel = MetricsPanel(root, theme)
+    panel.show_ocr(OcrSummary(text="甲乙丙", lines=1, mean_score=0.9, chars=3, elapsed_ms=12.0))
+
+    def find_button(widget):
+        for child in widget.winfo_children():
+            if isinstance(child, ttk.Button) and child.cget("text") == "查看识别文本":
+                return child
+            found = find_button(child)
+            if found is not None:
+                return found
+        return None
+
+    assert find_button(panel) is not None
